@@ -168,6 +168,17 @@ metrics:
     description:
       es: Si la comprobación de actualizaciones está activada.
       en: Whether update checking is on.
+  check_update_mode:
+    type: enum
+    values: [interval, times]
+    value_labels:
+      interval: { es: Cada X horas, en: Every X hours }
+      times: { es: A horas fijas, en: At fixed times }
+    chart: donut
+    label: { es: Cuándo se comprueba, en: When it checks }
+    description:
+      es: Si las actualizaciones se comprueban cada cierto número de horas o a horas fijas. Nunca qué horas.
+      en: Whether updates are checked every so many hours or at fixed times. Never which times.
   check_update_every_hours:
     type: number
     min: 0
@@ -176,8 +187,8 @@ metrics:
     buckets: ["0-1", "2-4", "5-12", "13-24", "25+"]
     label: { es: Horas entre comprobaciones, en: Hours between checks }
     description:
-      es: Cada cuántas horas se comprueban actualizaciones.
-      en: How many hours between update checks.
+      es: Cada cuántas horas se comprueban actualizaciones. No se envía cuando se comprueba a horas fijas.
+      en: How many hours between update checks. Not sent when checking at fixed times.
   check_update_stopped_containers:
     type: bool
     chart: adoption
