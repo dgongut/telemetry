@@ -275,8 +275,8 @@ metrics:
 
 usage:
   description:
-    es: Cuántas veces al día se usó cada comando y cada botón, cómo llegaron los torrents al bot, cuántos se pusieron en espera porque el gestor no respondía y cuántos avisos, renombrados, carpetas de serie, límites de tracker y movimientos del mover automáticos hubo. Se envía una vez al día, sumado; nunca sobre qué torrent, directorio o categoría.
-    en: How many times a day each command and button was used, how torrents reached the bot, how many were put on hold because the manager did not answer and how many automatic notices, renames, series folders, tracker limits and moves of the automatic mover there were. Sent once a day, added up; never which torrent, directory or category it was about.
+    es: Cuántas veces al día se usó cada comando y cada botón, cómo llegaron los torrents al bot, cuántos se pusieron en espera porque el gestor no respondía y cuántos avisos, renombrados, carpetas de serie, límites de tracker y movimientos del mover automáticos hubo, y cuántas sustituciones de un torrent por otro se pidieron a mano, se programaron y llegaron a hacerse. Se envía una vez al día, sumado; nunca sobre qué torrent, directorio o categoría.
+    en: How many times a day each command and button was used, how torrents reached the bot, how many were put on hold because the manager did not answer and how many automatic notices, renames, series folders, tracker limits and moves of the automatic mover there were, and how many replacements of a torrent by another were asked for by hand, scheduled and got done. Sent once a day, added up; never which torrent, directory or category it was about.
   groups:
     - prefix: cmd_
       display: "/{name}"
@@ -290,6 +290,9 @@ usage:
       description: { es: Cómo se le envió cada torrent al bot., en: How each torrent was sent to the bot. }
     - prefix: auto_
       label: { es: Automático, en: Automatic }
+    - prefix: replace_
+      label: { es: Sustitución, en: Replacement }
+      description: { es: Un torrent que ocupa el sitio de otro, pedido a mano o a la espera de que el anterior lleve el tiempo mínimo compartiendo., en: "A torrent taking the place of another, asked for by hand or waiting for the previous one to have seeded the minimum time." }
   labels:
     add_file: { es: Fichero .torrent, en: .torrent file }
     add_magnet: { es: Enlace magnet, en: Magnet link }
@@ -310,3 +313,6 @@ usage:
     auto_mover: { es: Movimiento del mover automático, en: Move by the automatic mover }
     auto_series_suggestion: { es: Carpeta de la serie sugerida, en: Series folder suggested }
     auto_tracker_limits: { es: Límites de tracker aplicados, en: Tracker limits applied }
+    replace_by_hand: { es: Pedida a mano desde la ficha de un torrent, en: Asked for by hand from the screen of a torrent }
+    replace_scheduled: { es: Programada para más adelante, en: Scheduled for later }
+    replace_scheduled_done: { es: Programada que llegó a hacerse, en: Scheduled one that got done }
