@@ -132,6 +132,28 @@ metrics:
     description:
       es: Cuántas suscripciones muestran algo más que el nombre y el título de cada noticia.
       en: How many subscriptions show more than the name and title of each item.
+  feeds_filtered:
+    type: int
+    min: 0
+    max: 10000000
+    kpi: sum
+    kpi_label: { es: Con filtros, en: With filters }
+    chart: none
+    label: { es: Feeds con filtros, en: Feeds with filters }
+    description:
+      es: Cuántas suscripciones tienen filtros por palabras. Solo el número, nunca qué palabras.
+      en: How many subscriptions have word filters. Only the number, never which words.
+  feeds_silent:
+    type: int
+    min: 0
+    max: 10000000
+    kpi: sum
+    kpi_label: { es: Silenciosos, en: Silent }
+    chart: none
+    label: { es: Feeds silenciosos, en: Silent feeds }
+    description:
+      es: Cuántas suscripciones envían sus noticias sin sonido.
+      en: How many subscriptions send their items without sound.
   format_name:
     type: int
     min: 0
@@ -267,8 +289,8 @@ metrics:
 
 usage:
   description:
-    es: Cuántas veces al día se usó cada comando y cada botón, cuántos feeds se añadieron, qué campos del formato se activaron o desactivaron y cuántas noticias se enviaron. Se envía una vez al día, sumado; nunca sobre qué chat, feed o noticia.
-    en: How many times a day each command and button was used, how many feeds were added, which format fields were turned on or off and how many items were sent. Sent once a day, added up; never which chat, feed or item it was about.
+    es: Cuántas veces al día se usó cada comando y cada botón, cuántos feeds se añadieron, qué campos del formato se activaron o desactivaron, cuántas veces se pusieron o quitaron filtros, cuántos feeds se importaron o exportaron en OPML y cuántas noticias se enviaron o se filtraron. Se envía una vez al día, sumado; nunca sobre qué chat, feed, palabra o noticia.
+    en: How many times a day each command and button was used, how many feeds were added, which format fields were turned on or off, how many times filters were set or cleared, how many feeds were imported or exported as OPML and how many items were sent or filtered out. Sent once a day, added up; never which chat, feed, word or item it was about.
   groups:
     - prefix: cmd_
       display: "/{name}"
@@ -283,6 +305,12 @@ usage:
     - prefix: add_
       label: { es: Altas, en: Additions }
       description: { es: Cómo terminó cada intento de añadir un feed., en: How each attempt to add a feed ended. }
+    - prefix: filter_
+      label: { es: Filtros, en: Filters }
+      description: { es: Lista de palabras que se puso (set) o se vació (clear)., en: Word list that was set or cleared. }
+    - prefix: opml_
+      label: { es: OPML, en: OPML }
+      description: { es: Importaciones y exportaciones de la lista de feeds., en: Imports and exports of the feed list. }
     - prefix: auto_
       label: { es: Automático, en: Automatic }
   labels:
@@ -299,3 +327,11 @@ usage:
     auto_feed_removed: { es: Feed borrado tras fallar una semana, en: Feed removed after failing for a week }
     auto_chat_removed: { es: Chat que bloqueó o expulsó al bot, en: Chat that blocked or removed the bot }
     auto_topic_removed: { es: Topic cerrado o borrado, en: Topic closed or deleted }
+    auto_entry_filtered: { es: Noticia descartada por un filtro, en: Item dropped by a filter }
+    filter_include_set: { es: «Solo si contiene» puesto, en: "«Only if it contains» set" }
+    filter_include_clear: { es: «Solo si contiene» vaciado, en: "«Only if it contains» cleared" }
+    filter_exclude_set: { es: «Descartar si contiene» puesto, en: "«Drop if it contains» set" }
+    filter_exclude_clear: { es: «Descartar si contiene» vaciado, en: "«Drop if it contains» cleared" }
+    opml_export: { es: Lista exportada, en: List exported }
+    opml_import: { es: Feeds importados, en: Feeds imported }
+    opml_import_invalid: { es: Fichero OPML no válido, en: Invalid OPML file }
