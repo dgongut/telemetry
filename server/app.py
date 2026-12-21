@@ -60,26 +60,43 @@ class RateLimiter:
 	normal. This is here to stop a loop, not to count people.
 	"""
 
+	# How often addresses that went quiet are forgotten, in seconds.
+	SWEEP_EVERY = 60
+
 	def __init__(self, limit, window=3600):
 		self.limit = limit
 		self.window = window
 		self._hits = defaultdict(deque)
 		self._lock = threading.Lock()
+		self._next_sweep = None
+
+	def __len__(self):
+		return len(self._hits)
 
 	def allow(self, key, now=None):
 		now = now if now is not None else time.monotonic()
 		with self._lock:
+			self._sweep(now)
 			hits = self._hits[key]
 			while hits and hits[0] <= now - self.window:
 				hits.popleft()
 			if len(hits) >= self.limit:
 				return False
 			hits.append(now)
-			# Forget addresses that went quiet, or the table only grows.
-			if len(self._hits) > 10_000:
-				for stale in [ip for ip, queue in self._hits.items() if not queue]:
-					del self._hits[stale]
 			return True
+
+	def _sweep(self, now):
+		# Forget addresses whose last ping is out of the window, or the table
+		# only grows. A queue is only trimmed when its own address pings again,
+		# so an address that went quiet still has its old hits: what says it is
+		# stale is the age of its newest hit, not an empty queue. Done once a
+		# minute at most, so a busy hour does not walk the whole table per ping.
+		if self._next_sweep is not None and now < self._next_sweep:
+			return
+		self._next_sweep = now + self.SWEEP_EVERY
+		cutoff = now - self.window
+		for stale in [ip for ip, queue in self._hits.items() if not queue or queue[-1] <= cutoff]:
+			del self._hits[stale]
 
 
 def _language(request, requested):

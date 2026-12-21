@@ -143,6 +143,20 @@ def test_the_rate_limit_is_per_ip_and_hour():
 	assert limiter.allow("a", now=3601)
 
 
+def test_the_rate_limiter_forgets_addresses_that_went_quiet():
+	limiter = RateLimiter(5)
+	limiter.allow("a", now=0)
+	limiter.allow("b", now=100)
+	assert len(limiter) == 2
+	# "a" is out of the window, "b" is not yet: only "a" is forgotten.
+	limiter.allow("c", now=3650)
+	assert len(limiter) == 2
+	# "b" goes too once its last ping is an hour old.
+	limiter.allow("c", now=3750)
+	assert len(limiter) == 1
+	assert limiter.allow("b", now=3751)
+
+
 def test_the_summary_counts_and_shares(client):
 	for index in range(4):
 		client.post("/v1/ping", json=ping(
