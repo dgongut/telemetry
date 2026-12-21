@@ -153,6 +153,7 @@ def _project_header(manifest, lang):
 	return {"id": manifest["id"], "name": manifest["name"],
 			"description": text(manifest["description"], lang), "repo": manifest["repo"],
 			"single_instance": manifest.get("single_instance", False),
+			"color": manifest.get("color"), "icon": manifest.get("icon"),
 			"links": [{"label": text(link["label"], lang), "url": link["url"]}
 					for link in manifest.get("links", [])]}
 
@@ -193,6 +194,19 @@ def _metric_summary(metric, values, lang):
 	return summary
 
 
+def _readable(name):
+	"""
+	A counter's name from the code as words: settingsToggle and
+	settings_toggle both read "Settings toggle". For keys the manifest gives
+	no label and shows as they are; the key itself stays in the tooltip.
+	"""
+	words = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", name).replace("_", " ").split()
+	if not words:
+		return name
+	phrase = " ".join(word.lower() if word[1:].islower() or len(word) == 1 else word for word in words)
+	return phrase[0].upper() + phrase[1:]
+
+
 def _usage_summary(db, manifest, first_day, last_day, active, lang):
 	rows = db.query(
 		"""SELECT usage.key AS key, COUNT(DISTINCT daily.install_id) AS installs, SUM(usage.value) AS total
@@ -215,7 +229,9 @@ def _usage_summary(db, manifest, first_day, last_day, active, lang):
 			continue
 		group = next((candidate for candidate in groups if key.startswith(candidate["prefix"])), other)
 		name = key[len(group["prefix"]):]
-		label = text(spec["labels"].get(key), lang) or group["display"].replace("{name}", name)
+		shown = group["display"].replace("{name}", name)
+		# Only a key shown bare gets turned into words: "/{name}" says it is a command.
+		label = text(spec["labels"].get(key), lang) or (_readable(name) if group["display"] == "{name}" else shown)
 		group["items"].append({
 			"key": key,
 			"label": label,
@@ -301,18 +317,25 @@ def overview(db, manifests, lang="en", now=None):
 	for manifest in manifests.values():
 		first_day = day_offset(last_day, -29)
 		card = _project_header(manifest, lang)
+		previous_first = day_offset(first_day, -30)
 		card.update({
 			"active_30": _active_between(db, manifest["id"], first_day, last_day),
+			# The 30 days before, for the change the card shows.
+			"active_prev_30": _active_between(db, manifest["id"], previous_first, day_offset(first_day, -1)),
 			"active_7": _active_between(db, manifest["id"], day_offset(last_day, -6), last_day),
+			"new_30": _new_between(db, manifest["id"], first_day, last_day),
 			"sparkline": _series(db, manifest["id"], day_offset(first_day, -1), day_offset(last_day, -1))["rolling7"],
 		})
 		headline = _headline_series(db, manifest, first_day, last_day, lang)
 		if headline:
-			card["headline"] = {"label": headline["label"], "latest": headline["latest"]}
+			# The change is from the first value of the period to the latest.
+			first = next((value for value in headline["values"] if value is not None), None)
+			card["headline"] = {"label": headline["label"], "latest": headline["latest"], "first": first}
 			card["sparkline"] = [value or 0 for value in headline["values"]]
-		totals = _totals(db, manifest, first_day, last_day, first_day, lang)
+		totals = _totals(db, manifest, first_day, last_day, previous_first, lang)
 		if totals and not headline:
-			card["totals"] = [{"label": total["label"], "value": total["value"]} for total in totals[:2]]
+			card["totals"] = [{"label": total["label"], "value": total["value"], "previous": total["previous"]}
+							for total in totals[:2]]
 			card["sparkline"] = totals[0]["values"]
 		cards.append(card)
 	# A single instance would always sit last behind projects with many installs.

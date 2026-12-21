@@ -10,6 +10,14 @@ const STRINGS = {
 		active_30: "activas · 30 días",
 		active_7: "activas · 7 días",
 		last_30: "{label} · 30 días",
+		hero_active: "instalaciones activas en 30 días",
+		hero_new: "instalaciones nuevas en 30 días",
+		hero_projects: "proyectos",
+		no_data_yet: "Aún sin datos",
+		no_data_yet_sub: "Aparecerá aquí con los primeros envíos.",
+		vs_30: "vs los 30 días anteriores",
+		vs_start: "desde hace 30 días",
+		see_project: "Ver estadísticas",
 		no_projects: "Aún no hay proyectos.",
 		loading: "Cargando…",
 		error: "No se han podido cargar los datos.",
@@ -73,6 +81,14 @@ const STRINGS = {
 		active_30: "active · 30 days",
 		active_7: "active · 7 days",
 		last_30: "{label} · 30 days",
+		hero_active: "active installations in 30 days",
+		hero_new: "new installations in 30 days",
+		hero_projects: "projects",
+		no_data_yet: "No data yet",
+		no_data_yet_sub: "It will show up here with the first reports.",
+		vs_30: "vs the previous 30 days",
+		vs_start: "since 30 days ago",
+		see_project: "See statistics",
 		no_projects: "No projects yet.",
 		loading: "Loading…",
 		error: "The data could not be loaded.",
@@ -182,6 +198,47 @@ function palette() {
 	return [1, 2, 3, 4, 5, 6, 7].map((n) => css(`--series-${n}`));
 }
 
+// A project's colour: its own from the manifest, or one of the palette picked
+// from its id, so it stays the same between visits.
+function projectColor(project) {
+	if (project.color) return project.color;
+	const colors = palette();
+	let hash = 0;
+	for (const c of project.id || "") hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
+	return colors[hash % (colors.length - 1)];
+}
+
+// The square a project is recognised by: its icon, or the first letter of its name.
+function projectMark(project, large) {
+	if (project.icon && /^[a-z0-9][a-z0-9_-]*\.(png|svg|webp)$/.test(project.icon)) {
+		return `<img class="mark image${large ? " large" : ""}" src="/static/icons/${encodeURIComponent(project.icon)}" alt="" width="44" height="44">`;
+	}
+	const mark = project.icon || (project.name || "?").trim().charAt(0).toUpperCase();
+	const wide = [...mark].length > 1 && !/\p{Extended_Pictographic}/u.test(mark);
+	return `<span class="mark${large ? " large" : ""}${wide ? " text" : ""}" style="--c:${escapeHtml(projectColor(project))}" aria-hidden="true">${escapeHtml(mark)}</span>`;
+}
+
+// "+12 %" in a pill, green up and red down. Nothing when there is no before.
+function trendPill(current, previous, title) {
+	if (!previous || current === null || current === undefined) return "";
+	const change = (current - previous) / previous;
+	if (Math.abs(change) < 0.0005) return `<span class="pill flat" title="${escapeHtml(title || "")}">= 0 %</span>`;
+	const up = change > 0;
+	return `<span class="pill ${up ? "up" : "down"}" title="${escapeHtml(title || "")}">${up ? "▲" : "▼"} ${escapeHtml(pct(Math.abs(change)))}</span>`;
+}
+
+// The area under a line, fading from the line's colour to nothing.
+function areaFill(color, strength) {
+	return (context) => {
+		const area = context.chart.chartArea;
+		if (!area) return color + "22";
+		const gradient = context.chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
+		gradient.addColorStop(0, color + (strength || "55"));
+		gradient.addColorStop(1, color + "00");
+		return gradient;
+	};
+}
+
 function projectFromPath() {
 	return decodeURIComponent(location.pathname.split("/").filter(Boolean)[0] || "");
 }
@@ -189,7 +246,7 @@ function projectFromPath() {
 function renderHeader() {
 	const header = document.getElementById("top");
 	header.innerHTML = `
-		<a class="brand" href="/"><span class="dot"></span>dgongut <small>· ${escapeHtml(t("tagline"))}</small></a>
+		<a class="brand" href="/"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>dgongut <small>· ${escapeHtml(t("tagline"))}</small></a>
 		<div class="segmented" role="group" aria-label="Language">
 			<button type="button" data-lang="es" aria-pressed="${LANG === "es"}">ES</button>
 			<button type="button" data-lang="en" aria-pressed="${LANG === "en"}">EN</button>

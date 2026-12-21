@@ -4,6 +4,8 @@
 # and the privacy page lists every one of them with its description.
 
 name: Torrent Controller Bot
+color: "#5b5ff0"
+icon: torrent-controller-bot.png
 description:
   es: Bot de Telegram para controlar Transmission, qBittorrent, Deluge o Download Station.
   en: Telegram bot to control Transmission, qBittorrent, Deluge or Download Station.

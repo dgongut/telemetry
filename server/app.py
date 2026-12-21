@@ -52,6 +52,19 @@ MAX_BODY_BYTES = 32 * 1024
 LANGUAGES = ("es", "en")
 
 
+class RevalidatedStaticFiles(StaticFiles):
+	"""
+	Static files the browser asks about again on every load. The pages are
+	no-cache, so without this a deploy would pair a new page with yesterday's
+	script from the browser's cache. The ETag keeps the check to a 304.
+	"""
+
+	def file_response(self, *args, **kwargs):
+		response = super().file_response(*args, **kwargs)
+		response.headers["Cache-Control"] = "no-cache"
+		return response
+
+
 class RateLimiter:
 	"""
 	Pings per IP over the last hour, kept in memory only.
@@ -110,6 +123,11 @@ def create_app(data_dir=DATA_DIR, projects_dir=PROJECTS_DIR, web_dir=WEB_DIR,
 			rate_limit=RATE_LIMIT, cache_seconds=CACHE_SECONDS):
 	os.makedirs(data_dir, exist_ok=True)
 	manifests = manifests_module.load_all(projects_dir)
+	# An icon that is not there would show as a broken image on every page.
+	for manifest in manifests.values():
+		icon = manifests_module.icon_file(manifest)
+		if icon and not os.path.isfile(os.path.join(web_dir, "icons", icon)):
+			raise manifests_module.ManifestError(f"projects/{manifest['id']}.yaml: icon web/icons/{icon} does not exist")
 	database = Database(os.path.join(data_dir, "telemetry.db"))
 	limiter = RateLimiter(rate_limit)
 	cache = {}
@@ -198,7 +216,7 @@ def create_app(data_dir=DATA_DIR, projects_dir=PROJECTS_DIR, web_dir=WEB_DIR,
 	def health():
 		return {"ok": True, "projects": len(manifests)}
 
-	app.mount("/static", StaticFiles(directory=web_dir), name="static")
+	app.mount("/static", RevalidatedStaticFiles(directory=web_dir), name="static")
 
 	def page(name):
 		return FileResponse(os.path.join(web_dir, name), headers={"Cache-Control": "no-cache"})

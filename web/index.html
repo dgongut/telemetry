@@ -10,12 +10,11 @@
 <body>
 	<div class="wrap">
 		<header class="top" id="top"></header>
-		<div class="title-row">
-			<div>
-				<h1 id="title"></h1>
-				<p class="lead" id="lead"></p>
-			</div>
-		</div>
+		<section class="hero">
+			<h1 id="title"></h1>
+			<p class="lead" id="lead"></p>
+			<div class="hero-stats" id="hero" hidden></div>
+		</section>
 		<div class="grid projects" id="projects"></div>
 	</div>
 	<script src="/static/vendor/chart.umd.js"></script>
@@ -28,37 +27,97 @@
 	const container = document.getElementById("projects");
 	container.innerHTML = `<p class="empty">${escapeHtml(t("loading"))}</p>`;
 
+	// What each card leads with: a headline metric, its first total, or active
+	// installations, with the figure it is compared against and a second one.
+	function figures(card) {
+		if (card.headline) {
+			return { main: card.headline.latest, label: card.headline.label,
+				previous: card.headline.first, vs: t("vs_start"), second: null };
+		}
+		if (card.totals) {
+			const [first, second] = card.totals;
+			return { main: first.value, label: t("last_30", { label: first.label.toLowerCase() }),
+				previous: first.previous, vs: t("vs_30"),
+				second: second ? { value: second.value, label: t("last_30", { label: second.label.toLowerCase() }) } : null };
+		}
+		return { main: card.active_30, label: t("active_30"), previous: card.active_prev_30, vs: t("vs_30"),
+			second: { value: card.active_7, label: t("active_7") } };
+	}
+
+	function hasData(card, f) {
+		return Boolean(f.main) || card.sparkline.some((value) => value);
+	}
+
+	function hero(cards) {
+		// Installations add up across projects; a single instance's users or
+		// visits are not installations, and are left out of the sum.
+		const counted = cards.filter((card) => !card.single_instance);
+		const active = counted.reduce((sum, card) => sum + card.active_30, 0);
+		const fresh = counted.reduce((sum, card) => sum + card.new_30, 0);
+		const before = counted.reduce((sum, card) => sum + card.active_prev_30, 0);
+		const box = document.getElementById("hero");
+		box.innerHTML = `
+			<div><b>${fmt(active)}</b>${trendPill(active, before, t("vs_30"))}<span>${escapeHtml(t("hero_active"))}</span></div>
+			<div><b>${fmt(fresh)}</b><span>${escapeHtml(t("hero_new"))}</span></div>
+			<div><b>${fmt(cards.length)}</b><span>${escapeHtml(t("hero_projects"))}</span></div>`;
+		box.hidden = false;
+	}
+
+	function cardHtml(card) {
+		const f = figures(card);
+		const live = hasData(card, f);
+		const top = `
+			<div class="card-head">
+				${projectMark(card)}
+				<h2>${escapeHtml(card.name)}</h2>
+				<span class="go" aria-hidden="true">→</span>
+			</div>
+			<p class="sub">${escapeHtml(card.description)}</p>`;
+		if (!live) {
+			return `<a class="card project-card is-empty" href="/${encodeURIComponent(card.id)}" style="--c:${escapeHtml(projectColor(card))}">
+				${top}
+				<div class="waiting"><b>${escapeHtml(t("no_data_yet"))}</b><span>${escapeHtml(t("no_data_yet_sub"))}</span></div>
+			</a>`;
+		}
+		return `<a class="card project-card" href="/${encodeURIComponent(card.id)}" style="--c:${escapeHtml(projectColor(card))}">
+			${top}
+			<div class="numbers">
+				<div class="main"><b>${f.main === null ? "–" : fmt(f.main)}</b>${trendPill(f.main, f.previous, f.vs)}<span>${escapeHtml(f.label)}</span></div>
+				${f.second ? `<div><b>${fmt(f.second.value)}</b><span>${escapeHtml(f.second.label)}</span></div>` : ""}
+			</div>
+			<div class="spark"><canvas data-spark="${escapeHtml(card.id)}"></canvas></div>
+		</a>`;
+	}
+
+	function spark(card) {
+		const canvas = container.querySelector(`[data-spark="${CSS.escape(card.id)}"]`);
+		if (!canvas) return;
+		const color = projectColor(card);
+		const values = card.sparkline;
+		// Not from zero: going from 520 to 590 has to look like going up.
+		const low = Math.min(...values), high = Math.max(...values);
+		const pad = Math.max((high - low) * 0.25, high * 0.02, 1);
+		new Chart(canvas, {
+			type: "line",
+			data: { labels: values.map((_, i) => i), datasets: [{
+				data: values, borderColor: color, borderWidth: 2, pointRadius: 0,
+				tension: 0.35, fill: true, backgroundColor: areaFill(color, "40") }] },
+			options: { animation: false, events: [], layout: { padding: { top: 2, bottom: 2 } },
+				scales: { x: { display: false }, y: { display: false, min: Math.max(0, low - pad), max: high + pad } },
+				plugins: { tooltip: { enabled: false } } },
+		});
+	}
+
 	api("/v1/projects").then((cards) => {
 		if (!cards.length) {
 			container.innerHTML = `<p class="empty">${escapeHtml(t("no_projects"))}</p>`;
 			return;
 		}
-		container.innerHTML = cards.map((card) => `
-			<a class="card project-card" href="/${encodeURIComponent(card.id)}">
-				<h2>${escapeHtml(card.name)}</h2>
-				<p class="sub" style="margin:0">${escapeHtml(card.description)}</p>
-				<div class="numbers">${card.headline
-					? `<div><b>${card.headline.latest === null ? "–" : fmt(card.headline.latest)}</b><span>${escapeHtml(card.headline.label)}</span></div>`
-					: card.totals
-					? card.totals.map((total) => `<div><b>${fmt(total.value)}</b><span>${escapeHtml(t("last_30", { label: total.label.toLowerCase() }))}</span></div>`).join("")
-					: `<div><b>${fmt(card.active_30)}</b><span>${escapeHtml(t("active_30"))}</span></div>
-					<div><b>${fmt(card.active_7)}</b><span>${escapeHtml(t("active_7"))}</span></div>`}
-				</div>
-				<div class="spark"><canvas data-spark="${escapeHtml(card.id)}"></canvas></div>
-			</a>`).join("");
-
-		const color = palette()[0];
-		for (const card of cards) {
-			const canvas = container.querySelector(`[data-spark="${CSS.escape(card.id)}"]`);
-			new Chart(canvas, {
-				type: "line",
-				data: { labels: card.sparkline.map((_, i) => i), datasets: [{
-					data: card.sparkline, borderColor: color, borderWidth: 2, pointRadius: 0,
-					tension: 0.3, fill: true, backgroundColor: color + "22" }] },
-				options: { animation: false, events: [], scales: { x: { display: false }, y: { display: false, beginAtZero: true } },
-					plugins: { tooltip: { enabled: false } } },
-			});
-		}
+		// Projects still waiting for their first report go last.
+		const ordered = [...cards.filter((c) => hasData(c, figures(c))), ...cards.filter((c) => !hasData(c, figures(c)))];
+		hero(cards);
+		container.innerHTML = ordered.map(cardHtml).join("");
+		ordered.forEach(spark);
 	}).catch(() => showError("projects"));
 	</script>
 </body>

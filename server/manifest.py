@@ -30,6 +30,11 @@ CHARTS = {
 	"enum": ("donut", "bar", "none"),
 }
 KPIS = ("sum", "mean")
+# A project's own colour, as #rrggbb, and its icon: an image in web/icons/,
+# or an emoji or short mark.
+COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
+ICON_FILE = re.compile(r"^[a-z0-9][a-z0-9_-]*\.(png|svg|webp)$")
+MAX_ICON_LENGTH = 8
 
 # Bounds on what a manifest may ask the server to do.
 MIN_INTERVAL_HOURS = 1
@@ -176,6 +181,22 @@ def _parse_totals(totals, where):
 	return parsed
 
 
+def _parse_identity(document, where):
+	"""
+	The colour and icon a project is recognised by on the dashboard. Both are
+	optional: without them the web picks a colour from the id and shows the
+	first letter of the name.
+	"""
+	color = document.get("color")
+	_require(color is None or (isinstance(color, str) and COLOR.match(color)), where,
+			"color must be #rrggbb")
+	icon = document.get("icon")
+	_require(icon is None or (isinstance(icon, str) and (
+		ICON_FILE.match(icon.strip()) or 0 < len(icon.strip()) <= MAX_ICON_LENGTH)), where,
+			f"icon must be a file in web/icons/ (.png, .svg, .webp), an emoji or up to {MAX_ICON_LENGTH} characters")
+	return (color.lower() if color else None), (icon.strip() if icon else None)
+
+
 def parse(project_id, document):
 	"""Turns one YAML document into a manifest, or raises ManifestError."""
 	where = f"projects/{project_id}.yaml"
@@ -198,11 +219,14 @@ def parse(project_id, document):
 		match = next((m for m in parsed_metrics if m["key"] == headline), None)
 		_require(match is not None and match["type"] in ("int", "number"), where,
 				"headline must be the key of a declared int or number metric")
+	color, icon = _parse_identity(document, where)
 	return {
 		"id": project_id,
 		"name": document["name"],
 		"description": document.get("description") or "",
 		"repo": document.get("repo") or "",
+		"color": color,
+		"icon": icon,
 		# How a user turns it off, shown on the privacy page.
 		"opt_out": document.get("opt_out") or "",
 		# Off means pings are answered, and told to stop, but not stored.
@@ -218,6 +242,12 @@ def parse(project_id, document):
 		"metrics": parsed_metrics,
 		"usage": _parse_usage(document.get("usage"), where),
 	}
+
+
+def icon_file(manifest):
+	"""The file name in web/icons/ when a project's icon is an image, else None."""
+	icon = manifest.get("icon")
+	return icon if icon and ICON_FILE.match(icon) else None
 
 
 def load_all(directory):

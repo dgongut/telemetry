@@ -221,13 +221,47 @@ def test_the_overview_and_the_pages(client):
 	client.post("/v1/ping", json=ping())
 	cards = client.get("/v1/projects").json()
 	assert cards[0]["id"] == PROJECT and cards[0]["active_30"] == 1
+	assert cards[0]["new_30"] == 1 and cards[0]["active_prev_30"] == 0
 	assert client.get(f"/v1/projects/{PROJECT}/manifest").json()["name"] == "Docker Controller Bot"
+	# A deploy must not pair a new page with yesterday's script from the cache.
+	assert client.get("/static/common.js").headers["cache-control"] == "no-cache"
 	assert client.get(f"/v1/projects/{PROJECT}/summary?days=12").status_code == 400
 	for path in ("/", f"/{PROJECT}", f"/{PROJECT}/privacy"):
 		response = client.get(path)
 		assert response.status_code == 200 and "text/html" in response.headers["content-type"]
 	assert client.get("/nope").status_code == 404
 	assert client.get("/healthz").json()["ok"] is True
+
+
+def test_counters_without_a_label_read_as_words():
+	assert summary._readable("settingsToggle") == "Settings toggle"
+	assert summary._readable("update_all") == "Update all"
+	assert summary._readable("cerrar") == "Cerrar"
+	assert summary._readable("pickHTTPHost") == "Pick HTTPHost"
+
+
+def test_a_project_has_its_own_colour_and_icon():
+	base = {"name": "P", "usage": {"description": "counters"}}
+	parsed = manifest.parse("p", {**base, "color": "#2496ED", "icon": "🐳"})
+	assert (parsed["color"], parsed["icon"]) == ("#2496ed", "🐳")
+	assert manifest.parse("p", base)["color"] is None
+	assert manifest.icon_file(manifest.parse("p", {**base, "icon": "p.png"})) == "p.png"
+	assert manifest.icon_file(parsed) is None
+	for bad in ({"color": "blue"}, {"color": "#fff"}, {"icon": ""}, {"icon": "far too long"},
+				{"icon": "../secret.png"}):
+		with pytest.raises(manifest.ManifestError):
+			manifest.parse("p", {**base, **bad})
+
+
+def test_an_icon_that_is_not_in_web_icons_stops_the_server(tmp_path):
+	projects = tmp_path / "projects"
+	projects.mkdir()
+	(projects / "p.yaml").write_text(yaml.safe_dump({"name": "P", "icon": "p.png", "usage": {"description": "d"}}))
+	(tmp_path / "web" / "icons").mkdir(parents=True)
+	with pytest.raises(manifest.ManifestError):
+		create_app(data_dir=str(tmp_path / "data"), projects_dir=str(projects), web_dir=str(tmp_path / "web"))
+	(tmp_path / "web" / "icons" / "p.png").write_bytes(b"png")
+	create_app(data_dir=str(tmp_path / "data"), projects_dir=str(projects), web_dir=str(tmp_path / "web"))
 
 
 def test_a_broken_manifest_stops_the_server_from_starting(tmp_path):
@@ -381,7 +415,7 @@ def test_a_single_instance_leads_with_its_headline_and_its_links(tmp_path):
 	assert headline["values"][-3:] == [40, None, 55]
 
 	card = summary.overview(database, manifests, now=july + 2 * 86400 + 60)[0]
-	assert card["headline"] == {"label": "Active users", "latest": 55}
+	assert card["headline"] == {"label": "Active users", "latest": 55, "first": 40}
 	assert card["sparkline"][-3:] == [40, 0, 55]
 
 
@@ -423,7 +457,9 @@ def test_totals_add_up_counters_and_groups_over_the_period(tmp_path):
 	assert [group["label"] for group in data["usage"]] == ["Commands"]
 
 	card = summary.overview(database, manifests, lang="es", now=july + 2 * 86400 + 60)[0]
-	assert card["totals"] == [{"label": "Visitas", "value": 12}, {"label": "Commands", "value": 7}]
+	# The 30 days before are empty here: everything was sent within this period.
+	assert card["totals"] == [{"label": "Visitas", "value": 12, "previous": 0},
+							{"label": "Commands", "value": 7, "previous": 0}]
 
 
 @pytest.mark.parametrize("change", [

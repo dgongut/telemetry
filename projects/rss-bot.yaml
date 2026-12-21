@@ -7,6 +7,8 @@
 # bot's totals, so each one is a kpi rather than a chart per installation.
 
 name: RSS Bot
+color: "#3d7a9e"
+icon: rss-bot.png
 description:
   es: Bot de Telegram que publica las novedades de feeds RSS y Atom en chats, grupos y topics.
   en: Telegram bot that posts new items from RSS and Atom feeds to chats, groups and topics.

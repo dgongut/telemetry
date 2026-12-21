@@ -4,6 +4,8 @@
 # and the privacy page lists every one of them with its description.
 
 name: Docker Controller Bot
+color: "#0e8fa3"
+icon: docker-controller-bot.png
 description:
   es: Bot de Telegram para gestionar contenedores Docker en uno o varios hosts.
   en: Telegram bot to manage Docker containers on one or more hosts.

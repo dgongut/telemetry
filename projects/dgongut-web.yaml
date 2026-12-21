@@ -5,6 +5,8 @@
 # side, so this is one instance whose counters add up every visit of the day.
 
 name: dgongut.com
+color: "#2fbf4f"
+icon: dgongut-web.png
 description:
   es: Mi web personal, una terminal en la que se escriben comandos.
   en: My personal website, a terminal you type commands into.

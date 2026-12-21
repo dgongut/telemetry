@@ -42,6 +42,8 @@ tests/
 name: Mi proyecto
 description: { es: Qué es, en: What it is }
 repo: https://github.com/dgongut/mi-proyecto
+color: "#2496ed"       # opcional: su color en el panel. Sin él, uno de la paleta según el id
+icon: mi-proyecto.png  # opcional: una imagen de web/icons/ (96 px), un emoji o hasta 8 caracteres. Sin él, la inicial del nombre
 opt_out: { es: Cómo se desactiva, en: How to turn it off }
 enabled: true          # a false: se responde "para" y no se guarda nada
 interval_hours: 24

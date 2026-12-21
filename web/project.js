@@ -6,21 +6,49 @@
 const PROJECT = projectFromPath();
 const USAGE_PREVIEW = 12;
 let charts = [];
+let projectTone = null;
+// Small lines drawn under some kpis once the page is in place.
+let kpiSparks = [];
 let days = 30;
 try { days = Number(sessionStorage.getItem(`days:${PROJECT}`)) || 30; } catch (e) { /* private mode */ }
 if (![7, 30, 90].includes(days)) days = 30;
 
 function delta(current, previous) {
-	if (!previous) return `<span class="delta">&nbsp;</span>`;
-	const change = (current - previous) / previous;
-	const direction = change > 0 ? "up" : change < 0 ? "down" : "";
-	const sign = change > 0 ? "+" : "";
-	return `<span class="delta ${direction}">${sign}${escapeHtml(pct(change))} ${escapeHtml(t("vs_previous"))}</span>`;
+	const pill = trendPill(current, previous, t("vs_previous"));
+	if (!pill) return `<span class="delta">&nbsp;</span>`;
+	return `<span class="delta">${pill} ${escapeHtml(t("vs_previous"))}</span>`;
 }
 
-function kpi(label, value, extra) {
-	return `<div class="kpi"><div class="label">${escapeHtml(label)}</div><div class="value">${value}</div>${extra || ""}</div>`;
+// A figure with its label, and a line of how it went day by day when there is one.
+function kpi(label, value, extra, spark) {
+	const line = spark && spark.filter((v) => v !== null && v !== undefined).length > 1;
+	if (line) kpiSparks.push(spark);
+	return `<div class="kpi${line ? " has-spark" : ""}"><div class="label">${escapeHtml(label)}</div>` +
+		`<div class="value">${value}</div>${extra || ""}` +
+		(line ? `<div class="kpi-spark"><canvas data-kpi-spark="${kpiSparks.length - 1}"></canvas></div>` : "") + `</div>`;
 }
+
+function drawKpiSparks(target) {
+	const color = projectTone || palette()[0];
+	target.querySelectorAll("[data-kpi-spark]").forEach((canvas) => {
+		const values = kpiSparks[Number(canvas.dataset.kpiSpark)];
+		const known = values.filter((v) => v !== null && v !== undefined);
+		const low = Math.min(...known), high = Math.max(...known);
+		const pad = Math.max((high - low) * 0.2, high * 0.02, 1);
+		charts.push(new Chart(canvas, {
+			type: "line",
+			data: { labels: values.map((_, i) => i), datasets: [{ data: values, borderColor: color, borderWidth: 1.5,
+				pointRadius: 0, tension: 0.35, spanGaps: true, fill: true, backgroundColor: areaFill(color, "33") }] },
+			options: { animation: false, events: [],
+				scales: { x: { display: false }, y: { display: false, min: Math.max(0, low - pad), max: high + pad } },
+				plugins: { tooltip: { enabled: false } } },
+		}));
+	});
+}
+
+// Line charts start near their lowest value, not at 0: 520 to 590 has to read
+// as growth. The axis still says where it starts.
+const FITTED_Y = { beginAtZero: false, grace: "12%", ticks: { maxTicksLimit: 6 } };
 
 function barRows(items, colorIndex) {
 	const color = palette()[colorIndex || 0];
@@ -66,6 +94,7 @@ function drawColumns(id, entries, colorIndex) {
 
 function drawSeries(series) {
 	const colors = palette();
+	const main = projectTone || colors[0];
 	const labels = series.days.map((day) => {
 		const [, month, date] = day.split("-");
 		return `${Number(date)}/${Number(month)}`;
@@ -73,20 +102,20 @@ function drawSeries(series) {
 	charts.push(new Chart(document.getElementById("series"), {
 		type: "line",
 		data: { labels, datasets: [
-			{ label: t("daily"), data: series.daily, borderColor: colors[0], backgroundColor: colors[0] + "22",
+			{ label: t("daily"), data: series.daily, borderColor: main, backgroundColor: areaFill(main),
 				fill: true, tension: 0.3, pointRadius: 0, borderWidth: 2 },
 			{ label: t("rolling"), data: series.rolling7, borderColor: colors[1], borderDash: [5, 4],
 				tension: 0.3, pointRadius: 0, borderWidth: 1.5 },
 		] },
 		options: {
 			interaction: { mode: "index", intersect: false },
-			scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8, autoSkip: true } }, y: { beginAtZero: true } },
+			scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8, autoSkip: true } }, y: FITTED_Y },
 		},
 	}));
 }
 
 function drawHeadline(headline) {
-	const color = palette()[0];
+	const color = projectTone || palette()[0];
 	const labels = headline.days.map((day) => {
 		const [, month, date] = day.split("-");
 		return `${Number(date)}/${Number(month)}`;
@@ -94,10 +123,10 @@ function drawHeadline(headline) {
 	charts.push(new Chart(document.getElementById("series"), {
 		type: "line",
 		data: { labels, datasets: [{ label: headline.label, data: headline.values, borderColor: color,
-			backgroundColor: color + "22", fill: true, tension: 0.3, pointRadius: 0, borderWidth: 2, spanGaps: true }] },
+			backgroundColor: areaFill(color), fill: true, tension: 0.3, pointRadius: 0, borderWidth: 2, spanGaps: true }] },
 		options: {
 			interaction: { mode: "index", intersect: false },
-			scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8, autoSkip: true } }, y: { beginAtZero: true } },
+			scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8, autoSkip: true } }, y: FITTED_Y },
 		},
 	}));
 }
@@ -129,8 +158,8 @@ function usageCard(group, index, single) {
 	// how many times each one was used instead, and show that number.
 	const most = Math.max(1, ...group.items.map((item) => item.total));
 	if (single) group.items.sort((a, b) => b.total - a.total || a.key.localeCompare(b.key));
-	const items = group.items.map((item) => ({
-		html: `${escapeHtml(item.label)}`,
+	const items = group.items.map((item, position) => ({
+		html: `<span class="rank${position < 3 ? " top" : ""}">${position + 1}</span>${escapeHtml(item.label)}`,
 		title: `${item.key} · ${t("times", { n: fmt(item.total) })}`,
 		share: single ? item.total / most : item.share,
 		value: single ? fmt(item.total) : undefined,
@@ -145,6 +174,7 @@ function usageCard(group, index, single) {
 function render(data) {
 	charts.forEach((chart) => chart.destroy());
 	charts = [];
+	kpiSparks = [];
 	const target = document.getElementById("dashboard");
 	const k = data.kpis;
 	const metrics = data.metrics;
@@ -152,15 +182,16 @@ function render(data) {
 
 	const totals = data.totals || [];
 	const kpis = single ? [] : [
-		kpi(t("active"), fmt(k.active), delta(k.active, k.active_previous)),
+		kpi(t("active"), fmt(k.active), delta(k.active, k.active_previous), data.series.daily),
 		kpi(t("new"), fmt(k.new), delta(k.new, k.new_previous)),
 	];
-	for (const total of totals) kpis.push(kpi(total.label, fmt(total.value), delta(total.value, total.previous)));
+	for (const total of totals) kpis.push(kpi(total.label, fmt(total.value), delta(total.value, total.previous), total.values));
 	for (const metric of metrics) {
 		if (!metric.kpi) continue;
 		const extra = metric.kpi.kind === "sum" && !single
 			? `<span class="delta">${escapeHtml(t("per_install", { n: fmt1(metric.kpi.mean) }))}</span>` : "";
-		kpis.push(kpi(metric.kpi_label, metric.kpi.kind === "sum" ? fmt(metric.kpi.value) : fmt1(metric.kpi.value), extra));
+		const line = data.headline && data.headline.key === metric.key ? data.headline.values : null;
+		kpis.push(kpi(metric.kpi_label, metric.kpi.kind === "sum" ? fmt(metric.kpi.value) : fmt1(metric.kpi.value), extra, line));
 	}
 	// A web page has no version anyone runs: with totals to show, it says nothing.
 	if (k.latest_version && !(single && totals.length)) {
@@ -172,6 +203,7 @@ function render(data) {
 
 	if (!k.active) {
 		target.innerHTML = `<div class="grid kpis">${kpis.join("")}</div><p class="empty">${escapeHtml(t("no_data"))}</p>`;
+		drawKpiSparks(target);
 		return;
 	}
 
@@ -204,6 +236,7 @@ function render(data) {
 			html: escapeHtml(m.label), title: `${m.description} · ${t("reported_by", { n: fmt(m.reported) })}`, share: m.share,
 		})), 1)}</div>`) : ""}`;
 
+	drawKpiSparks(target);
 	if (headline) drawHeadline(headline);
 	else drawSeries(data.series);
 	if (data.monthly.length >= 2 && !single) drawMonthly(data.monthly);
@@ -232,7 +265,9 @@ function render(data) {
 
 function header(project) {
 	document.title = `${project.name} · stats`;
-	document.getElementById("name").textContent = project.name;
+	projectTone = projectColor(project);
+	document.documentElement.style.setProperty("--project", projectTone);
+	document.getElementById("name").innerHTML = `${projectMark(project, true)}<span>${escapeHtml(project.name)}</span>`;
 	document.getElementById("description").textContent = project.description;
 	const links = [`<a href="/">${escapeHtml(t("back"))}</a>`,
 		`<a href="/${encodeURIComponent(project.id)}/privacy">${escapeHtml(t("privacy"))}</a>`];
@@ -247,13 +282,23 @@ function load() {
 	document.querySelectorAll("#ranges [data-days]").forEach((button) => {
 		button.setAttribute("aria-pressed", String(Number(button.dataset.days) === days));
 	});
+	const target = document.getElementById("dashboard");
+	target.classList.add("is-loading");
 	api(`/v1/projects/${encodeURIComponent(PROJECT)}/summary?days=${days}`).then((data) => {
 		header(data.project);
 		render(data);
+		target.classList.remove("is-loading");
+		// Restarted on every range, so a new range fades in instead of jumping.
+		target.classList.remove("fade-in");
+		void target.offsetWidth;
+		target.classList.add("fade-in");
 		const when = new Date(data.generated_at * 1000).toLocaleString(LANG === "es" ? "es-ES" : "en-GB",
 			{ dateStyle: "medium", timeStyle: "short" });
 		document.getElementById("footer").textContent = t("updated", { t: when });
-	}).catch(() => showError("dashboard"));
+	}).catch(() => {
+		target.classList.remove("is-loading");
+		showError("dashboard");
+	});
 }
 
 document.querySelectorAll("#ranges [data-days]").forEach((button) => {

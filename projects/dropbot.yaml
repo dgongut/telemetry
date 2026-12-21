@@ -4,6 +4,8 @@
 # and the privacy page lists every one of them with its description.
 
 name: DropBot
+color: "#4a6572"
+icon: dropbot.png
 description:
   es: Bot de Telegram que descarga en tu servidor los ficheros y enlaces que le envías.
   en: Telegram bot that downloads the files and links you send it to your server.
