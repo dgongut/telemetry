@@ -1,0 +1,158 @@
+# WakeBot
+#
+# Everything the bot may send. The server drops any metric not declared here,
+# and the privacy page lists every one of them with its description.
+
+name: WakeBot
+color: "#d49a00"
+icon: wakebot.png
+description:
+  es: Bot de Telegram para despertar, apagar y reiniciar los equipos de tu red.
+  en: Telegram bot to wake, shut down and reboot the machines of your network.
+repo: https://github.com/dgongut/wakebot
+opt_out:
+  es: Desde /settings → Estadísticas anónimas, o con TELEMETRY=false. Solo se envían si /app/data está en un volumen.
+  en: From /settings → Anonymous statistics, or with TELEMETRY=false. They are only sent when /app/data is on a volume.
+enabled: true
+interval_hours: 24
+
+metrics:
+  devices:
+    type: int
+    min: 0
+    max: 10000
+    kpi: sum
+    kpi_label: { es: Dispositivos, en: Devices }
+    chart: histogram
+    buckets: ["0", "1", "2", "3-5", "6-10", "11+"]
+    label: { es: Dispositivos por instalación, en: Devices per installation }
+    description:
+      es: Cuántos dispositivos hay guardados. Solo el número, nunca sus nombres, sus IP ni sus MAC.
+      en: How many devices are saved. Only the number, never their names, IPs or MACs.
+  devices_ssh:
+    type: int
+    min: 0
+    max: 10000
+    chart: nonzero
+    label: { es: Apagado por SSH, en: Shutdown over SSH }
+    description:
+      es: Cuántos dispositivos tienen SSH configurado para apagarlos y reiniciarlos. Nunca su dirección, su usuario ni sus comandos.
+      en: How many devices have SSH set up to shut them down and reboot them. Never their address, user or commands.
+  devices_other_network:
+    type: int
+    min: 0
+    max: 10000
+    chart: nonzero
+    label: { es: Dispositivos en otra red, en: Devices in another network }
+    description:
+      es: Cuántos dispositivos están en una red distinta de las del bot, como otra VLAN. No cuáles, ni qué redes.
+      en: How many devices are in a network other than the bot's, such as another VLAN. Not which ones, nor what networks.
+  devices_broadcast:
+    type: int
+    min: 0
+    max: 10000
+    chart: nonzero
+    label: { es: Con dirección de difusión propia, en: With their own broadcast address }
+    description:
+      es: Cuántos dispositivos tienen puesta a mano la dirección de difusión. No cuál.
+      en: How many devices have their broadcast address set by hand. Not which one.
+  devices_relay:
+    type: int
+    min: 0
+    max: 10000
+    chart: nonzero
+    label: { es: Despertados desde otro equipo, en: Woken from another machine }
+    description:
+      es: Cuántos dispositivos se despiertan a través de otro que manda la señal desde su red.
+      en: How many devices are woken through another one that sends the signal from their network.
+  language:
+    type: enum
+    values: [es, en]
+    value_labels:
+      es: Español
+      en: English
+    chart: donut
+    label: { es: Idioma, en: Language }
+    description:
+      es: El idioma del bot.
+      en: The language of the bot.
+  admins:
+    type: int
+    min: 0
+    max: 1000
+    chart: histogram
+    buckets: ["1", "2", "3+"]
+    label: { es: Administradores, en: Administrators }
+    description:
+      es: Cuántos administradores hay en TELEGRAM_ADMIN. Nunca sus IDs.
+      en: How many administrators TELEGRAM_ADMIN lists. Never their IDs.
+  telegram_group:
+    type: bool
+    chart: adoption
+    label: { es: Usado en un grupo, en: Used in a group }
+    description:
+      es: Si TELEGRAM_GROUP está configurado. No su ID.
+      en: Whether TELEGRAM_GROUP is set. Not its ID.
+
+usage:
+  description:
+    es: Cuántas veces al día se usó cada comando y cada botón, y cómo acabó cada orden de despertar, apagar o reiniciar y cada prueba de SSH. Se envía una vez al día, sumado; nunca sobre qué dispositivo.
+    en: How many times a day each command and button was used, and how each order to wake, shut down or reboot and each SSH test ended. Sent once a day, added up; never which device it was about.
+  groups:
+    - prefix: cmd_
+      display: "/{name}"
+      label: { es: Comandos, en: Commands }
+      description: { es: Escritos o lanzados desde el menú del bot., en: Typed or launched from the bot menu. }
+    - prefix: btn_
+      label: { es: Botones, en: Buttons }
+      description: { es: Nombre interno de cada botón., en: Internal name of each button. }
+    - prefix: wake_
+      label: { es: Despertar, en: Wake }
+      description: { es: Cómo acabó cada señal enviada., en: How each signal sent ended. }
+    - prefix: shutdown_
+      label: { es: Apagar, en: Shut down }
+      description: { es: Cómo acabó cada orden de apagado., en: How each shutdown order ended. }
+    - prefix: reboot_
+      label: { es: Reiniciar, en: Reboot }
+      description: { es: Cómo acabó cada orden de reinicio., en: How each reboot order ended. }
+    - prefix: ssh_
+      label: { es: SSH, en: SSH }
+      description: { es: Configuraciones de SSH y pruebas de conexión., en: SSH setups and connection tests. }
+    - prefix: add_
+      label: { es: Altas, en: Additions }
+      description: { es: Dispositivos añadidos., en: Devices added. }
+  labels:
+    wake_answered: { es: Encendió y respondió, en: Came on and answered }
+    wake_already_on: { es: Ya estaba encendido, en: Was already on }
+    wake_no_answer: { es: No respondió a tiempo, en: Did not answer in time }
+    wake_failed: { es: La señal no pudo salir, en: The signal could not go out }
+    wake_relay_failed: { es: El otro equipo no pudo mandarla, en: The other machine could not send it }
+    shutdown_ok: { es: Orden aceptada, en: Order accepted }
+    shutdown_cut: { es: Aceptada y conexión cortada al apagarse, en: Accepted and connection cut on shutting down }
+    shutdown_failed: { es: El comando falló, en: The command failed }
+    shutdown_denied: { es: Clave no autorizada, en: Key not authorised }
+    shutdown_host_key: { es: La clave del equipo había cambiado, en: The machine's key had changed }
+    shutdown_refused: { es: Sin servidor SSH, en: No SSH server }
+    shutdown_unknown_host: { es: Nombre desconocido, en: Unknown name }
+    shutdown_unreachable: { es: No se llegó al equipo, en: The machine could not be reached }
+    shutdown_other: { es: Otro fallo, en: Another failure }
+    reboot_ok: { es: Orden aceptada, en: Order accepted }
+    reboot_cut: { es: Aceptada y conexión cortada al reiniciarse, en: Accepted and connection cut on rebooting }
+    reboot_failed: { es: El comando falló, en: The command failed }
+    reboot_denied: { es: Clave no autorizada, en: Key not authorised }
+    reboot_host_key: { es: La clave del equipo había cambiado, en: The machine's key had changed }
+    reboot_refused: { es: Sin servidor SSH, en: No SSH server }
+    reboot_unknown_host: { es: Nombre desconocido, en: Unknown name }
+    reboot_unreachable: { es: No se llegó al equipo, en: The machine could not be reached }
+    reboot_other: { es: Otro fallo, en: Another failure }
+    ssh_set: { es: Configurado, en: Set up }
+    ssh_test_ok: { es: "Prueba: entra", en: "Test: gets in" }
+    ssh_test_failed: { es: "Prueba: entra, pero sin permiso para apagar", en: "Test: gets in, but cannot shut down" }
+    ssh_test_denied: { es: "Prueba: clave no autorizada", en: "Test: key not authorised" }
+    ssh_test_host_key: { es: "Prueba: la clave del equipo había cambiado", en: "Test: the machine's key had changed" }
+    ssh_test_refused: { es: "Prueba: sin servidor SSH", en: "Test: no SSH server" }
+    ssh_test_unknown_host: { es: "Prueba: nombre desconocido", en: "Test: unknown name" }
+    ssh_test_unreachable: { es: "Prueba: no se llegó al equipo", en: "Test: the machine could not be reached" }
+    ssh_test_other: { es: "Prueba: otro fallo", en: "Test: another failure" }
+    add_done: { es: Dispositivo añadido, en: Device added }
+    add_mac_found: { es: MAC averiguada por el bot, en: MAC found out by the bot }
